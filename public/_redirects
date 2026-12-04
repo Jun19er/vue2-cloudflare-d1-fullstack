@@ -1,0 +1,31 @@
+# Cloudflare Pages redirects/rewrites.
+# Rules are matched top-to-bottom, FIRST MATCH WINS - so the specific
+# login/userinfo/logout rules must come before the generic /prod-api/*
+# and /stage-api/* catch-alls below, otherwise the catch-all would win
+# and rewrite them to the wrong path.
+
+# Login/userinfo/logout keep the original mock-style path
+# ('/vue-admin-template/user/...') in src/api/user.js so the dev mock server
+# keeps working untouched. In production/staging, route that same path to
+# the real Pages Functions (login.js / userinfo.js / logout.js).
+/prod-api/vue-admin-template/user/login    /api/login     200
+/prod-api/vue-admin-template/user/info     /api/userinfo  200
+/prod-api/vue-admin-template/user/logout   /api/logout    200
+/stage-api/vue-admin-template/user/login   /api/login     200
+/stage-api/vue-admin-template/user/info    /api/userinfo  200
+/stage-api/vue-admin-template/user/logout  /api/logout    200
+
+# The frontend is built with VUE_APP_BASE_API = '/prod-api' (see .env.production),
+# so all other axios calls go to '/prod-api/...'. Cloudflare Pages Functions
+# only respond on '/api/*' (file-based routing from /functions/api/*.js), so
+# rewrite the prefix here. 200 = rewrite (keeps the URL, serves the other path).
+/prod-api/*  /api/:splat  200
+
+# Same mapping for the staging environment (.env.staging -> '/stage-api'),
+# in case this build is also used for a staging deployment.
+/stage-api/*  /api/:splat  200
+
+# SPA fallback: let vue-router (history mode would need this; hash mode does
+# not strictly need it, but it's harmless) serve index.html for any other
+# unmatched route instead of Cloudflare Pages' own 404 page.
+/*  /index.html  200

@@ -32,6 +32,18 @@ module.exports = {
   devServer: {
     port: port,
     open: true,
+    proxy: {
+      // Forward '/dev-api/*' calls (see .env.development VUE_APP_BASE_API)
+      // to the local Cloudflare Pages Functions dev server, stripping the
+      // '/dev-api' prefix and routing to '/api/*' which is what
+      // `wrangler pages dev` serves for files under /functions/api/*.js.
+      // Start it separately with: npx wrangler pages dev dist --d1=DB=ledger-db --port=8788
+      '/dev-api': {
+        target: 'http://localhost:8788',
+        changeOrigin: true,
+        pathRewrite: { '^/dev-api': '/api' }
+      }
+    },
     overlay: {
       warnings: false,
       errors: true

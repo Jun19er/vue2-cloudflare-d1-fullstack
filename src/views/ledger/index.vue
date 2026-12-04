@@ -19,6 +19,16 @@
         <el-option label="支出" value="expense" />
         <el-option label="收入" value="income" />
       </el-select>
+      <el-date-picker
+        v-model="createdDateRange"
+        type="daterange"
+        range-separator="至"
+        start-placeholder="创建时间起"
+        end-placeholder="创建时间止"
+        value-format="yyyy-MM-dd"
+        class="filter-item"
+        style="width: 260px"
+      />
       <el-button class="filter-item" type="primary" icon="el-icon-search" @click="handleFilter">
         搜索
       </el-button>
@@ -51,6 +61,12 @@
           </el-tag>
         </template>
       </el-table-column>
+      <el-table-column label="关联AWS账号" align="center" width="160">
+        <template slot-scope="{row}">
+          <span v-if="row.aws_account_remark">{{ row.aws_account_remark }}</span>
+          <span v-else class="text-muted">未绑定</span>
+        </template>
+      </el-table-column>
       <el-table-column label="备注" prop="remark" align="center" />
       <el-table-column label="创建时间" prop="created_at" align="center" width="180" />
       <el-table-column label="操作" align="center" width="180" class-name="small-padding fixed-width">
@@ -77,7 +93,7 @@
     </div>
 
     <el-dialog :title="dialogStatus === 'create' ? '新增记录' : '编辑记录'" :visible.sync="dialogFormVisible">
-      <el-form ref="dataForm" :rules="rules" :model="temp" label-position="left" label-width="80px" style="width: 400px; margin-left:30px;">
+      <el-form ref="dataForm" :rules="rules" :model="temp" label-position="left" label-width="100px" style="width: 420px; margin-left:30px;">
         <el-form-item label="标题" prop="title">
           <el-input v-model="temp.title" placeholder="请输入标题" />
         </el-form-item>
@@ -88,6 +104,25 @@
           <el-select v-model="temp.type" placeholder="请选择类型" style="width: 100%;">
             <el-option label="支出" value="expense" />
             <el-option label="收入" value="income" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="关联AWS账号" prop="aws_account_id">
+          <el-select
+            v-model="temp.aws_account_id"
+            placeholder="输入备注搜索 AWS 账号（可不绑定）"
+            filterable
+            remote
+            clearable
+            :remote-method="searchAwsAccounts"
+            :loading="awsAccountSearchLoading"
+            style="width: 100%;"
+          >
+            <el-option
+              v-for="item in awsAccountOptions"
+              :key="item.id"
+              :label="awsAccountOptionLabel(item)"
+              :value="item.id"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="备注" prop="remark">
@@ -108,6 +143,7 @@
 
 <script>
 import { getLedgerList, createLedger, updateLedger, deleteLedger } from '@/api/ledger'
+import { getAwsAccountList } from '@/api/aws-accounts'
 
 export default {
   name: 'LedgerIndex',
@@ -120,17 +156,23 @@ export default {
         page: 1,
         limit: 10,
         title: '',
-        type: ''
+        type: '',
+        start_date: '',
+        end_date: ''
       },
+      createdDateRange: [],
       temp: {
         id: undefined,
         title: '',
         amount: 0,
         type: 'expense',
-        remark: ''
+        remark: '',
+        aws_account_id: undefined
       },
       dialogFormVisible: false,
       dialogStatus: 'create',
+      awsAccountOptions: [],
+      awsAccountSearchLoading: false,
       rules: {
         title: [{ required: true, message: '标题不能为空', trigger: 'blur' }],
         amount: [{ required: true, message: '金额不能为空', trigger: 'blur' }],
@@ -155,6 +197,8 @@ export default {
     },
     handleFilter() {
       this.listQuery.page = 1
+      this.listQuery.start_date = (this.createdDateRange && this.createdDateRange[0]) || ''
+      this.listQuery.end_date = (this.createdDateRange && this.createdDateRange[1]) || ''
       this.getList()
     },
     handlePageChange(page) {
@@ -167,13 +211,31 @@ export default {
         title: '',
         amount: 0,
         type: 'expense',
-        remark: ''
+        remark: '',
+        aws_account_id: undefined
       }
+      this.awsAccountOptions = []
+    },
+    awsAccountOptionLabel(item) {
+      const soldText = item.sold === 1 ? '已出售' : '未出售'
+      return `#${item.id} ${item.remark}（${soldText}）`
+    },
+    searchAwsAccounts(query) {
+      this.awsAccountSearchLoading = true
+      getAwsAccountList({ remark: query || '', page: 1, limit: 20 }).then(response => {
+        const data = response.data || {}
+        this.awsAccountOptions = data.items || []
+        this.awsAccountSearchLoading = false
+      }).catch(() => {
+        this.awsAccountSearchLoading = false
+      })
     },
     handleCreate() {
       this.resetTemp()
       this.dialogStatus = 'create'
       this.dialogFormVisible = true
+      // preload a page of options so the dropdown isn't empty before typing
+      this.searchAwsAccounts('')
       this.$nextTick(() => {
         this.$refs['dataForm'] && this.$refs['dataForm'].clearValidate()
       })
@@ -197,6 +259,11 @@ export default {
       this.temp = Object.assign({}, row)
       this.dialogStatus = 'update'
       this.dialogFormVisible = true
+      // make sure the currently-bound AWS account shows up as a selectable
+      // option even before the user types anything to search
+      this.awsAccountOptions = row.aws_account_id
+        ? [{ id: row.aws_account_id, remark: row.aws_account_remark || `#${row.aws_account_id}`, sold: undefined }]
+        : []
       this.$nextTick(() => {
         this.$refs['dataForm'] && this.$refs['dataForm'].clearValidate()
       })
@@ -222,7 +289,9 @@ export default {
         cancelButtonText: '取消',
         type: 'warning'
       }).then(() => {
-        deleteLedger(row.id).then(() => {
+        return deleteLedger(row.id)
+      }).then((result) => {
+        if (result) {
           this.$notify({
             title: '成功',
             message: '删除成功',
@@ -230,8 +299,12 @@ export default {
             duration: 2000
           })
           this.getList()
-        })
-      }).catch(() => {})
+        }
+      }).catch((err) => {
+        if (err !== 'cancel' && err !== false) {
+          console.error(err)
+        }
+      })
     }
   }
 }
@@ -252,5 +325,8 @@ export default {
 .amount-expense {
   color: #f56c6c;
   font-weight: bold;
+}
+.text-muted {
+  color: #c0c4cc;
 }
 </style>
