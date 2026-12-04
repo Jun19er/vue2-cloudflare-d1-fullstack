@@ -11,7 +11,7 @@
       />
       <el-select
         v-model="listQuery.status"
-        placeholder="状态2"
+        placeholder="状态"
         clearable
         class="filter-item"
         style="width: 130px"
