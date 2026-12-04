@@ -1,33 +1,17 @@
 # Cloudflare Pages redirects/rewrites.
-# Rules are matched top-to-bottom, FIRST MATCH WINS - so the specific
-# login/userinfo/logout rules must come before the generic /prod-api/*
-# and /stage-api/* catch-alls below, otherwise the catch-all would win
-# and rewrite them to the wrong path.
+#
+# API calls are NOT routed through this file. VUE_APP_BASE_API is '' in
+# production (see .env.production), so every src/api/*.js call (including
+# the mock-shaped '/vue-admin-template/user/login' etc. in src/api/user.js)
+# hits a real Pages Function directly - see /functions/api/*.js and
+# /functions/vue-admin-template/user/*.js.
+#
+# Why: a _redirects 200 "rewrite" rule was tried earlier to map these paths
+# to /api/*, but a rewritten POST request came back 405 - _redirects
+# rewrites are built for page/asset requests and proved unreliable for
+# non-GET API calls. Real Function routes don't have that problem, so
+# that's what every API path uses now.
 
-# Login/userinfo/logout keep the original mock-style path
-# ('/vue-admin-template/user/...') in src/api/user.js so the dev mock server
-# keeps working untouched. In production/staging, route that same path to
-# the real Pages Functions (login.js / userinfo.js / logout.js).
-/prod-api/vue-admin-template/user/login    /api/login     200
-/prod-api/vue-admin-template/user/info     /api/userinfo  200
-/prod-api/vue-admin-template/user/logout   /api/logout    200
-/stage-api/vue-admin-template/user/login   /api/login     200
-/stage-api/vue-admin-template/user/info    /api/userinfo  200
-/stage-api/vue-admin-template/user/logout  /api/logout    200
-
-# All other frontend API calls (src/api/*.js, e.g. ledger.js, users.js,
-# aws-accounts.js) already include the '/api' segment in their own url
-# ('/api/ledger', '/api/users', '/api/aws-accounts', ...). Axios then
-# prepends VUE_APP_BASE_API as baseURL ('/prod-api' in production, see
-# .env.production), so the real request path is '/prod-api/api/<resource>'.
-# Strip ONLY the '/prod-api' prefix here - do NOT add another '/api'
-# segment, or the result becomes '/api/api/<resource>' which has no
-# matching Pages Function and silently falls through to the SPA fallback
-# below (this was a real bug: it returned index.html instead of JSON).
-/prod-api/api/*  /api/:splat  200
-/stage-api/api/*  /api/:splat  200
-
-# SPA fallback: let vue-router (history mode would need this; hash mode does
-# not strictly need it, but it's harmless) serve index.html for any other
-# unmatched route instead of Cloudflare Pages' own 404 page.
+# SPA fallback: let vue-router serve index.html for any other unmatched
+# route instead of Cloudflare Pages' own 404 page.
 /*  /index.html  200
