@@ -15,15 +15,17 @@
 /stage-api/vue-admin-template/user/info    /api/userinfo  200
 /stage-api/vue-admin-template/user/logout  /api/logout    200
 
-# The frontend is built with VUE_APP_BASE_API = '/prod-api' (see .env.production),
-# so all other axios calls go to '/prod-api/...'. Cloudflare Pages Functions
-# only respond on '/api/*' (file-based routing from /functions/api/*.js), so
-# rewrite the prefix here. 200 = rewrite (keeps the URL, serves the other path).
-/prod-api/*  /api/:splat  200
-
-# Same mapping for the staging environment (.env.staging -> '/stage-api'),
-# in case this build is also used for a staging deployment.
-/stage-api/*  /api/:splat  200
+# All other frontend API calls (src/api/*.js, e.g. ledger.js, users.js,
+# aws-accounts.js) already include the '/api' segment in their own url
+# ('/api/ledger', '/api/users', '/api/aws-accounts', ...). Axios then
+# prepends VUE_APP_BASE_API as baseURL ('/prod-api' in production, see
+# .env.production), so the real request path is '/prod-api/api/<resource>'.
+# Strip ONLY the '/prod-api' prefix here - do NOT add another '/api'
+# segment, or the result becomes '/api/api/<resource>' which has no
+# matching Pages Function and silently falls through to the SPA fallback
+# below (this was a real bug: it returned index.html instead of JSON).
+/prod-api/api/*  /api/:splat  200
+/stage-api/api/*  /api/:splat  200
 
 # SPA fallback: let vue-router (history mode would need this; hash mode does
 # not strictly need it, but it's harmless) serve index.html for any other
