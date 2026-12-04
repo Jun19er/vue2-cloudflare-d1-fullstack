@@ -38,6 +38,12 @@ const actions = {
     return new Promise((resolve, reject) => {
       login({ username: username.trim(), password: password }).then(response => {
         const { data } = response
+        if (!data || !data.token) {
+          // Guard against ever persisting an invalid/missing token as a
+          // real session - this would otherwise look like a successful
+          // login (it resolves) while leaving every later request unauthenticated.
+          return reject(new Error('Login response did not include a token'))
+        }
         commit('SET_TOKEN', data.token)
         setToken(data.token)
         resolve()

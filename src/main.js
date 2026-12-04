@@ -15,18 +15,13 @@ import router from './router'
 import '@/icons' // icon
 import '@/permission' // permission control
 
-/**
- * If you don't want to use mock-server
- * you want to use MockJs for mock api
- * you can execute: mockXHR()
- *
- * Currently MockJs will be used in the production environment,
- * please remove it before going online ! ! !
- */
-if (process.env.NODE_ENV === 'production') {
-  const { mockXHR } = require('../mock')
-  mockXHR()
-}
+// IMPORTANT: this project's backend is real (Cloudflare Pages Functions +
+// D1 - see /functions/api/*.js), not mock data. The vue-admin-template
+// starter ships a line here that enables MockJS client-side XHR
+// interception in production by default - that silently intercepted every
+// request (including login) in the browser and never hit the real D1
+// backend, which is why login appeared to accept any password. Do not
+// re-add it.
 
 // set ElementUI lang to EN
 Vue.use(ElementUI, { locale })

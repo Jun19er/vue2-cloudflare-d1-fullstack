@@ -45,6 +45,16 @@ service.interceptors.response.use(
   response => {
     const res = response.data
 
+    // Defensive check: a well-formed backend response is always an object
+    // with a numeric `code`. If it isn't (e.g. a stale/cached deployment,
+    // a misrouted request returning HTML, or any other unexpected shape),
+    // treat it as a hard failure instead of letting `res.code !== 20000`
+    // produce ambiguous behavior on a non-object `res`.
+    if (!res || typeof res !== 'object' || typeof res.code !== 'number') {
+      Message({ message: 'Unexpected response from server', type: 'error', duration: 5 * 1000 })
+      return Promise.reject(new Error('Unexpected response shape: ' + JSON.stringify(res).slice(0, 200)))
+    }
+
     // if the custom code is not 20000, it is judged as an error.
     if (res.code !== 20000) {
       Message({
