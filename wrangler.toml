@@ -1,0 +1,11 @@
+name = "ledger-app"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"
+
+# D1 database binding. The variable name below ("DB") MUST stay "DB" -
+# every handler under /functions/api/*.js reads the database via
+# context.env.DB, so changing this name would break all of them.
+[[d1_databases]]
+binding = "DB"
+database_name = "ledger-db"
+database_id = "d74ad9b6-ec07-4978-b06d-1f91816a4ce7"
