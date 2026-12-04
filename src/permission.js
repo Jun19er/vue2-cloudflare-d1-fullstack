@@ -5,6 +5,7 @@ import NProgress from 'nprogress' // progress bar
 import 'nprogress/nprogress.css' // progress bar style
 import { getToken } from '@/utils/auth' // get token from cookie
 import getPageTitle from '@/utils/get-page-title'
+import { hasPermission } from '@/utils/permission-check'
 
 NProgress.configure({ showSpinner: false }) // NProgress Configuration
 
@@ -28,13 +29,25 @@ router.beforeEach(async(to, from, next) => {
     } else {
       const hasGetUserInfo = store.getters.name
       if (hasGetUserInfo) {
-        next()
+        if (hasPermission(store.getters.roles, to.meta && to.meta.roles)) {
+          next()
+        } else {
+          Message.error('您没有权限访问该页面')
+          next('/')
+          NProgress.done()
+        }
       } else {
         try {
           // get user info
           await store.dispatch('user/getInfo')
 
-          next()
+          if (hasPermission(store.getters.roles, to.meta && to.meta.roles)) {
+            next()
+          } else {
+            Message.error('您没有权限访问该页面')
+            next('/')
+            NProgress.done()
+          }
         } catch (error) {
           // remove token and go to login page to re-login
           await store.dispatch('user/resetToken')

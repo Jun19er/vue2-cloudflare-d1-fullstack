@@ -63,7 +63,8 @@
       </el-table-column>
       <el-table-column label="关联AWS账号" align="center" width="160">
         <template slot-scope="{row}">
-          <span v-if="row.aws_account_remark">{{ row.aws_account_remark }}</span>
+          <span v-if="row.aws_account_email">{{ row.aws_account_email }}</span>
+          <span v-else-if="row.aws_account_remark">{{ row.aws_account_remark }}</span>
           <span v-else class="text-muted">未绑定</span>
         </template>
       </el-table-column>
@@ -109,10 +110,9 @@
         <el-form-item label="关联AWS账号" prop="aws_account_id">
           <el-select
             v-model="temp.aws_account_id"
-            placeholder="输入备注搜索 AWS 账号（可不绑定）"
+            placeholder="输入邮箱或备注搜索并选择 AWS 账号"
             filterable
             remote
-            clearable
             :remote-method="searchAwsAccounts"
             :loading="awsAccountSearchLoading"
             style="width: 100%;"
@@ -176,7 +176,8 @@ export default {
       rules: {
         title: [{ required: true, message: '标题不能为空', trigger: 'blur' }],
         amount: [{ required: true, message: '金额不能为空', trigger: 'blur' }],
-        type: [{ required: true, message: '请选择类型', trigger: 'change' }]
+        type: [{ required: true, message: '请选择类型', trigger: 'change' }],
+        aws_account_id: [{ required: true, message: '请选择关联的 AWS 账号', trigger: 'change' }]
       }
     }
   },
@@ -217,12 +218,13 @@ export default {
       this.awsAccountOptions = []
     },
     awsAccountOptionLabel(item) {
+      const primary = item.email || item.remark || `#${item.id}`
       const soldText = item.sold === 1 ? '已出售' : '未出售'
-      return `#${item.id} ${item.remark}（${soldText}）`
+      return `#${item.id} ${primary}（${soldText}）`
     },
     searchAwsAccounts(query) {
       this.awsAccountSearchLoading = true
-      getAwsAccountList({ remark: query || '', page: 1, limit: 20 }).then(response => {
+      getAwsAccountList({ q: query || '', page: 1, limit: 20 }).then(response => {
         const data = response.data || {}
         this.awsAccountOptions = data.items || []
         this.awsAccountSearchLoading = false
@@ -262,7 +264,12 @@ export default {
       // make sure the currently-bound AWS account shows up as a selectable
       // option even before the user types anything to search
       this.awsAccountOptions = row.aws_account_id
-        ? [{ id: row.aws_account_id, remark: row.aws_account_remark || `#${row.aws_account_id}`, sold: undefined }]
+        ? [{
+          id: row.aws_account_id,
+          email: row.aws_account_email,
+          remark: row.aws_account_remark,
+          sold: undefined
+        }]
         : []
       this.$nextTick(() => {
         this.$refs['dataForm'] && this.$refs['dataForm'].clearValidate()

@@ -1,13 +1,29 @@
 // Cloudflare Pages Function: /api/users
 // Account management: list/create/update/delete, incl. disable via status flag.
-// Never returns password_hash or salt.
+// Never returns password_hash or salt. Every operation requires the caller
+// to be an authenticated admin - this is the real security boundary; the
+// frontend only hides the menu/UI for non-admins as a convenience.
 
-import { hashPassword, randomHex } from '../_lib/auth.js';
+import { hashPassword, randomHex, getCurrentUser, isAdmin } from '../_lib/auth.js';
 
 const SAFE_COLUMNS = 'id, username, name, roles, status, created_at';
 
+async function requireAdmin(context) {
+  const currentUser = await getCurrentUser(context);
+  if (!currentUser) {
+    return Response.json({ code: 50008, message: 'Login required.' }, { status: 401 });
+  }
+  if (!isAdmin(currentUser)) {
+    return Response.json({ code: 40300, message: 'Admin privileges required.' }, { status: 403 });
+  }
+  return null; // null = authorized, proceed
+}
+
 export async function onRequestGet(context) {
   try {
+    const denied = await requireAdmin(context);
+    if (denied) return denied;
+
     const url = new URL(context.request.url);
     const id = url.searchParams.get('id');
 
@@ -57,9 +73,12 @@ export async function onRequestGet(context) {
 
 export async function onRequestPost(context) {
   try {
+    const denied = await requireAdmin(context);
+    if (denied) return denied;
+
     const body = await context.request.json();
     const username = (body.username || '').trim();
-    const password = body.password || '';
+    const password=[REDACTED_PASSWORD] || '';
 
     if (!username || !password) {
       return Response.json({ code: 50000, message: 'username and password are required' }, { status: 400 });
@@ -95,6 +114,9 @@ export async function onRequestPost(context) {
 
 export async function onRequestPut(context) {
   try {
+    const denied = await requireAdmin(context);
+    if (denied) return denied;
+
     const body = await context.request.json();
 
     if (!body.id) {
@@ -138,6 +160,9 @@ export async function onRequestPut(context) {
 
 export async function onRequestDelete(context) {
   try {
+    const denied = await requireAdmin(context);
+    if (denied) return denied;
+
     const url = new URL(context.request.url);
     const id = url.searchParams.get('id');
 

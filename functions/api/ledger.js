@@ -8,7 +8,7 @@ export async function onRequestGet(context) {
 
     if (id) {
       const row = await context.env.DB.prepare(
-        `SELECT l.*, a.remark AS aws_account_remark
+        `SELECT l.*, a.remark AS aws_account_remark, a.email AS aws_account_email
          FROM ledger l
          LEFT JOIN aws_accounts a ON a.id = l.aws_account_id
          WHERE l.id = ?`
@@ -51,7 +51,7 @@ export async function onRequestGet(context) {
     ).bind(...binds).first();
 
     const { results } = await context.env.DB.prepare(
-      `SELECT l.*, a.remark AS aws_account_remark
+      `SELECT l.*, a.remark AS aws_account_remark, a.email AS aws_account_email
        FROM ledger l
        LEFT JOIN aws_accounts a ON a.id = l.aws_account_id
        ${whereClause}
@@ -77,6 +77,9 @@ export async function onRequestPost(context) {
     if (!body.title) {
       return Response.json({ code: 50000, message: 'title is required' }, { status: 400 });
     }
+    if (!body.aws_account_id) {
+      return Response.json({ code: 50000, message: 'aws_account_id is required' }, { status: 400 });
+    }
 
     const info = await context.env.DB.prepare(
       'INSERT INTO ledger (title, amount, type, remark, aws_account_id) VALUES (?, ?, ?, ?, ?)'
@@ -85,7 +88,7 @@ export async function onRequestPost(context) {
       Number(body.amount) || 0,
       body.type || 'expense',
       body.remark || '',
-      body.aws_account_id || null
+      body.aws_account_id
     ).run();
 
     return Response.json({ code: 20000, data: info });
@@ -101,6 +104,9 @@ export async function onRequestPut(context) {
     if (!body.id || !body.title) {
       return Response.json({ code: 50000, message: 'id and title are required' }, { status: 400 });
     }
+    if (!body.aws_account_id) {
+      return Response.json({ code: 50000, message: 'aws_account_id is required' }, { status: 400 });
+    }
 
     const info = await context.env.DB.prepare(
       'UPDATE ledger SET title = ?, amount = ?, type = ?, remark = ?, aws_account_id = ? WHERE id = ?'
@@ -109,7 +115,7 @@ export async function onRequestPut(context) {
       Number(body.amount) || 0,
       body.type || 'expense',
       body.remark || '',
-      body.aws_account_id || null,
+      body.aws_account_id,
       body.id
     ).run();
 

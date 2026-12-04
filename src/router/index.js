@@ -62,7 +62,7 @@ export const constantRoutes = [
       path: 'index',
       name: 'UserManage',
       component: () => import('@/views/user/index'),
-      meta: { title: '用户管理', icon: 'el-icon-user-solid' }
+      meta: { title: '用户管理', icon: 'el-icon-user-solid', roles: ['admin'] }
     }]
   },
 

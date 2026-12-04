@@ -7,6 +7,7 @@
 CREATE TABLE IF NOT EXISTS aws_accounts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   remark TEXT NOT NULL,
+  email TEXT NOT NULL DEFAULT '',  -- AWS account login email (required by the API)
   apply_time TEXT NOT NULL,       -- application/created date for the AWS account itself
   sold INTEGER NOT NULL DEFAULT 0, -- 0 = not sold (default), 1 = sold
   created_by TEXT NOT NULL DEFAULT '', -- username of the operator who created this row
@@ -15,6 +16,12 @@ CREATE TABLE IF NOT EXISTS aws_accounts (
 
 CREATE INDEX IF NOT EXISTS idx_aws_accounts_sold ON aws_accounts (sold);
 CREATE INDEX IF NOT EXISTS idx_aws_accounts_created_at ON aws_accounts (created_at);
+CREATE INDEX IF NOT EXISTS idx_aws_accounts_email ON aws_accounts (email);
+
+-- Migration note: if aws_accounts already existed without `email`, run once:
+--   ALTER TABLE aws_accounts ADD COLUMN email TEXT NOT NULL DEFAULT '';
+--   CREATE INDEX IF NOT EXISTS idx_aws_accounts_email ON aws_accounts (email);
+-- then backfill real emails for existing rows - the API requires it going forward.
 
 -- Users: account management + credential login.
 -- password_hash = SHA-256( password + salt ), hex-encoded. salt is random per user.

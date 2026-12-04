@@ -2,6 +2,14 @@
   <div class="app-container">
     <div class="filter-container">
       <el-input
+        v-model="listQuery.email"
+        placeholder="邮箱"
+        style="width: 200px;"
+        class="filter-item"
+        clearable
+        @keyup.enter.native="handleFilter"
+      />
+      <el-input
         v-model="listQuery.remark"
         placeholder="备注"
         style="width: 200px;"
@@ -46,6 +54,7 @@
       style="width: 100%;"
     >
       <el-table-column label="ID" prop="id" align="center" width="80" />
+      <el-table-column label="AWS账号邮箱" prop="email" align="center" />
       <el-table-column label="备注" prop="remark" align="center" />
       <el-table-column label="申请时间" prop="apply_time" align="center" width="150" />
       <el-table-column label="出售状态" align="center" width="110">
@@ -88,9 +97,12 @@
     </div>
 
     <el-dialog :title="dialogStatus === 'create' ? '新增 AWS 账号' : '编辑 AWS 账号'" :visible.sync="dialogFormVisible">
-      <el-form ref="dataForm" :rules="rules" :model="temp" label-position="left" label-width="90px" style="width: 420px; margin-left:30px;">
+      <el-form ref="dataForm" :rules="rules" :model="temp" label-position="left" label-width="110px" style="width: 420px; margin-left:30px;">
+        <el-form-item label="AWS账号邮箱" prop="email">
+          <el-input v-model="temp.email" placeholder="请输入 AWS 账号邮箱" />
+        </el-form-item>
         <el-form-item label="备注" prop="remark">
-          <el-input v-model="temp.remark" type="textarea" placeholder="请输入备注" />
+          <el-input v-model="temp.remark" type="textarea" placeholder="请输入备注（选填）" />
         </el-form-item>
         <el-form-item label="申请时间" prop="apply_time">
           <el-date-picker
@@ -120,6 +132,8 @@
 <script>
 import { getAwsAccountList, createAwsAccount, updateAwsAccount, deleteAwsAccount, setAwsAccountSold } from '@/api/aws-accounts'
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 export default {
   name: 'AwsAccountsIndex',
   data() {
@@ -131,6 +145,7 @@ export default {
         page: 1,
         limit: 10,
         remark: '',
+        email: '',
         sold: '',
         start_date: '',
         end_date: ''
@@ -140,7 +155,16 @@ export default {
       dialogFormVisible: false,
       dialogStatus: 'create',
       rules: {
-        remark: [{ required: true, message: '备注不能为空', trigger: 'blur' }],
+        email: [
+          { required: true, message: '邮箱不能为空', trigger: 'blur' },
+          { validator: (rule, value, callback) => {
+            if (value && !EMAIL_REGEX.test(value)) {
+              callback(new Error('请输入正确的邮箱格式'))
+            } else {
+              callback()
+            }
+          }, trigger: 'blur' }
+        ],
         apply_time: [{ required: true, message: '申请时间不能为空', trigger: 'change' }]
       }
     }
@@ -153,6 +177,7 @@ export default {
       return {
         id: undefined,
         remark: '',
+        email: '',
         apply_time: '',
         soldBool: false
       }
@@ -191,6 +216,7 @@ export default {
         if (!valid) return
         createAwsAccount({
           remark: this.temp.remark,
+          email: this.temp.email,
           apply_time: this.temp.apply_time,
           sold: this.temp.soldBool ? 1 : 0
         }).then(() => {
@@ -204,6 +230,7 @@ export default {
       this.temp = {
         id: row.id,
         remark: row.remark,
+        email: row.email,
         apply_time: row.apply_time,
         soldBool: row.sold === 1
       }
@@ -219,6 +246,7 @@ export default {
         updateAwsAccount({
           id: this.temp.id,
           remark: this.temp.remark,
+          email: this.temp.email,
           apply_time: this.temp.apply_time,
           sold: this.temp.soldBool ? 1 : 0
         }).then(() => {

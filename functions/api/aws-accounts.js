@@ -1,6 +1,6 @@
 // Cloudflare Pages Function: /api/aws-accounts
-// AWS account inventory: remark + apply_time (required), sold flag (default
-// not sold), created_by/created_at are always server-assigned.
+// AWS account inventory: email + apply_time (required), remark (optional),
+// sold flag (default not sold), created_by/created_at are always server-assigned.
 
 import { getCurrentUser } from '../_lib/auth.js';
 
@@ -17,6 +17,8 @@ export async function onRequestGet(context) {
     }
 
     const remark = url.searchParams.get('remark');
+    const email = url.searchParams.get('email');
+    const q = url.searchParams.get('q'); // free-text search: matches remark OR email
     const sold = url.searchParams.get('sold');
     const startDate = url.searchParams.get('start_date'); // created_at >= start_date (YYYY-MM-DD)
     const endDate = url.searchParams.get('end_date'); // created_at <= end_date (YYYY-MM-DD, inclusive of the whole day)
@@ -30,6 +32,14 @@ export async function onRequestGet(context) {
     if (remark) {
       conditions.push('remark LIKE ?');
       binds.push(`%${remark}%`);
+    }
+    if (email) {
+      conditions.push('email LIKE ?');
+      binds.push(`%${email}%`);
+    }
+    if (q) {
+      conditions.push('(remark LIKE ? OR email LIKE ?)');
+      binds.push(`%${q}%`, `%${q}%`);
     }
     if (sold !== null && sold !== '') {
       conditions.push('sold = ?');
@@ -67,8 +77,8 @@ export async function onRequestPost(context) {
   try {
     const body = await context.request.json();
 
-    if (!body.remark) {
-      return Response.json({ code: 50000, message: 'remark is required' }, { status: 400 });
+    if (!body.email) {
+      return Response.json({ code: 50000, message: 'email is required' }, { status: 400 });
     }
     if (!body.apply_time) {
       return Response.json({ code: 50000, message: 'apply_time is required' }, { status: 400 });
@@ -82,9 +92,10 @@ export async function onRequestPost(context) {
     }
 
     const info = await context.env.DB.prepare(
-      'INSERT INTO aws_accounts (remark, apply_time, sold, created_by) VALUES (?, ?, ?, ?)'
+      'INSERT INTO aws_accounts (remark, email, apply_time, sold, created_by) VALUES (?, ?, ?, ?, ?)'
     ).bind(
-      body.remark,
+      body.remark || '',
+      body.email,
       body.apply_time,
       body.sold === 1 ? 1 : 0,
       currentUser.name || currentUser.username
@@ -103,8 +114,8 @@ export async function onRequestPut(context) {
     if (!body.id) {
       return Response.json({ code: 50000, message: 'id is required' }, { status: 400 });
     }
-    if (!body.remark) {
-      return Response.json({ code: 50000, message: 'remark is required' }, { status: 400 });
+    if (!body.email) {
+      return Response.json({ code: 50000, message: 'email is required' }, { status: 400 });
     }
     if (!body.apply_time) {
       return Response.json({ code: 50000, message: 'apply_time is required' }, { status: 400 });
@@ -112,9 +123,10 @@ export async function onRequestPut(context) {
 
     // created_by / created_at are immutable once set - updates never touch them.
     const info = await context.env.DB.prepare(
-      'UPDATE aws_accounts SET remark = ?, apply_time = ?, sold = ? WHERE id = ?'
+      'UPDATE aws_accounts SET remark = ?, email = ?, apply_time = ?, sold = ? WHERE id = ?'
     ).bind(
-      body.remark,
+      body.remark || '',
+      body.email,
       body.apply_time,
       body.sold === 1 ? 1 : 0,
       body.id

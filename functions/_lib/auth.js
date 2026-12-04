@@ -61,3 +61,10 @@ export async function getCurrentUser(context) {
   const token = context.request.headers.get('X-Token');
   return getUserBySessionToken(context.env.DB, token);
 }
+
+// True if the resolved user (see getCurrentUser) has the 'admin' role.
+// roles is stored as a comma-separated string, e.g. 'admin,editor'.
+export function isAdmin(user) {
+  if (!user || !user.roles) return false;
+  return user.roles.split(',').map(r => r.trim()).includes('admin');
+}
